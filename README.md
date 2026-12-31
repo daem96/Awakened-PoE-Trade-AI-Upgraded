@@ -25,3 +25,7 @@ See [DEVELOPING.md](./DEVELOPING.md)
 - [poe.ninja](https://poe.ninja/)
 
 ![](https://i.imgur.com/MATqhv7.png)
+
+### Independent native Wayland sidecar
+
+This local fork includes an experimental [native Wayland/Niri overlay](./native-wayland/README.md) for Path of Exile 1. It is AI-assisted and is not an official upstream release.
