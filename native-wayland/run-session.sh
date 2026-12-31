@@ -18,7 +18,7 @@ if ! command -v awakened-poe-trade >/dev/null 2>&1; then
   exit 1
 fi
 # Do not reuse, replace, stop, or accidentally connect to an existing listener.
-if ! "${PYTHON:-python3}" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",8585)); s.close()'; then
+if ! "${PYTHON:-python3}" -c 'import socket; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(("127.0.0.1",8585)); s.close()'; then
   echo 'TCP 8585 is already occupied. Close only the separate APT backend or run run.sh to attach to it.' >&2
   exit 1
 fi
@@ -26,7 +26,19 @@ XDG_CONFIG_HOME="$profile" AWAKENED_POE_TRADE_OZONE_PLATFORM=x11 \
   awakened-poe-trade --no-overlay --listen=127.0.0.1:8585  &
 backend=$!
 cleanup() {
-  if kill -0 "$backend" 2>/dev/null; then kill "$backend" 2>/dev/null || :; fi
+  # Electron may escape the transient unit into a desktop app scope.
+  # Terminate only the backend PID launched by this script.
+  if kill -0 "$backend" 2>/dev/null; then
+    kill "$backend" 2>/dev/null || :
+    for i in 1 2 3 4 5; do
+      kill -0 "$backend" 2>/dev/null || break
+      sleep 1
+    done
+    if kill -0 "$backend" 2>/dev/null &&
+        tr '\0' ' ' < "/proc/$backend/cmdline" 2>/dev/null | grep -q 'awakened-poe-trade.*--no-overlay.*--listen=127.0.0.1:8585'; then
+      kill -KILL "$backend" 2>/dev/null || :
+    fi
+  fi
   wait "$backend" 2>/dev/null || :
 }
 trap cleanup EXIT
