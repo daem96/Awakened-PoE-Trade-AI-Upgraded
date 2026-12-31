@@ -25,7 +25,7 @@ function createContext(origin) {
   };
   return {
     ctx: {
-      window: win, location: {origin}, document: {readyState:'loading',addEventListener:()=>{}},
+      window: win, location: {origin}, URL, performance: {now:()=>1000}, document: {readyState:'loading',addEventListener:()=>{},createElement:()=>({}),getElementById:()=>null},
       setInterval:()=>1,clearInterval:()=>{}, JSON, EventTarget
     },
     win, events
@@ -47,6 +47,21 @@ socket.trigger('message',{data:'invalid'});
 assert.equal(notifications.filter(x=>x==='show').length,2);
 new local.win.WebSocket('ws://127.0.0.1:8584/events').trigger('message',{data:JSON.stringify({name:'MAIN->CLIENT::item-text',payload:{target:'price-check'}})});
 assert.equal(notifications.filter(x=>x==='show').length,2);
+// Error dialog fallback: no automatic open without a real user click.
+const webview = local.ctx.document.createElement('webview');
+const trade = 'https://www.pathofexile.com/trade/search/Standard?q=%7B%7D';
+webview.src = trade;
+assert.equal(notifications.filter(x=>x.startsWith('open-trade:')).length,0);
+local.events.click({button:0,isTrusted:true,target:{}});
+webview.src = 'https://www.pathofexile.com.evil.example/trade/search/Standard';
+assert.equal(notifications.filter(x=>x.startsWith('open-trade:')).length,0);
+webview.src = trade;
+assert.equal(notifications.at(-1),'open-trade:'+trade);
+webview.src = trade;
+assert.equal(notifications.filter(x=>x.startsWith('open-trade:')).length,1);
+const normal = local.ctx.document.createElement('img');
+normal.src = trade;
+assert.equal(notifications.filter(x=>x.startsWith('open-trade:')).length,1);
 const foreign = createContext('http://127.0.0.1:8584');
 runInNewContext(script, foreign.ctx);
 assert.equal(foreign.win.WebSocket,FakeWebSocket);

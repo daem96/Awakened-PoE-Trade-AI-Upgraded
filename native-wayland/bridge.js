@@ -2,6 +2,34 @@
   'use strict';
   if (location.origin !== 'http://127.0.0.1:8585') return;
   const notify = (kind) => window.webkit.messageHandlers.aptnative.postMessage(kind);
+  // APT's error dialog uses an Electron-only <webview>, even in browser
+  // mode. Vue creates it and assigns .src on nextTick after a real click.
+  // Route only that user-requested official PoE URL to the default browser.
+  let lastTrustedClick = -Infinity;
+  const tradeHosts = new Set(['www.pathofexile.com', 'ru.pathofexile.com', 'pathofexile.tw', 'poe.kakaogames.com']);
+  const createElement = document.createElement.bind(document);
+  document.createElement = function(name, ...args) {
+    const element = createElement(name, ...args);
+    if (String(name).toLowerCase() !== 'webview') return element;
+    let src = '';
+    Object.defineProperty(element, 'src', {
+      configurable: true,
+      get: () => src,
+      set: (value) => {
+        src = String(value);
+        if (performance.now() - lastTrustedClick > 1500) return;
+        try {
+          const url = new URL(src);
+          if (url.protocol !== 'https:' || !tradeHosts.has(url.hostname) ||
+              url.username || url.password || url.port ||
+              !(url.pathname.startsWith('/trade/') || url.pathname === '/api/leagues')) return;
+          lastTrustedClick = -Infinity;
+          notify('open-trade:' + url.href);
+        } catch { /* malformed URL */ }
+      }
+    });
+    return element;
+  };
   const NativeWebSocket = window.WebSocket;
   class ObservedSocket extends NativeWebSocket {
     constructor(...args) {
@@ -85,6 +113,7 @@
   window.addEventListener('click', (ev) => {
     if(window.__agirDragging) {ev.preventDefault(); ev.stopImmediatePropagation();return;}
     if(ev.button!==0) return;
+    if(ev.isTrusted) lastTrustedClick = performance.now();
     const root=document.getElementById('overlay-window'), t=ev.target;
     // Avoid classifying a settings panel, radio option, or popover as outside.
     if(root && (t===root || t===root.firstElementChild || t===document.body || t===document.documentElement || t.id==='app')) {

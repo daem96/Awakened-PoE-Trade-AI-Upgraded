@@ -58,6 +58,17 @@ def local_page(uri):
     except (TypeError, ValueError):
         return False
 
+def official_trade_url(uri):
+    try:
+        u = urllib.parse.urlsplit(uri)
+        return (len(uri) <= 65536 and u.scheme == 'https' and
+                u.hostname in ('www.pathofexile.com', 'ru.pathofexile.com',
+                               'pathofexile.tw', 'poe.kakaogames.com') and
+                u.username is None and u.password is None and u.port in (None,443) and
+                (u.path.startswith('/trade/') or u.path == '/api/leagues'))
+    except (TypeError, ValueError):
+        return False
+
 def niri_json(kind):
     try:
         niri = shutil.which('niri')
@@ -414,9 +425,22 @@ class Overlay(Gtk.Application):
         elif kind == 'show':
             print('APT item event received',flush=True); self.show()
         elif kind == 'hide': self.hide()
+        elif kind.startswith('open-trade:'):
+            uri = kind[len('open-trade:'):]
+            if official_trade_url(uri):
+                Gio.AppInfo.launch_default_for_uri_async(uri,None,None,self.trade_browser_opened,None)
+
         elif kind == 'mode:settings': self.set_panel_mode(True)
         elif kind == 'mode:compact': self.set_panel_mode(False)
         elif kind.startswith('regions:'): self.receive_regions(kind[8:])
+
+    def trade_browser_opened(self, _source, result, _data):
+        try:
+            if Gio.AppInfo.launch_default_for_uri_finish(result):
+                print('APT trade browser opened',flush=True)
+                self.hide()
+        except GLib.Error as e:
+            print('APT trade browser launch failed:',e.message,flush=True)
 
     def decide_policy(self, _view, decision, kind):
         if kind not in (WebKit.PolicyDecisionType.NAVIGATION_ACTION, WebKit.PolicyDecisionType.NEW_WINDOW_ACTION):
@@ -446,6 +470,13 @@ class Overlay(Gtk.Application):
 if __name__ == '__main__':
     if sys.argv[1:] == ['--check']:
         assert local_page(URL)
+        assert official_trade_url('https://www.pathofexile.com/trade/search/Standard?q=%7B%7D')
+        assert official_trade_url('https://ru.pathofexile.com/api/leagues?type=main')
+        assert not official_trade_url('https://www.pathofexile.com.evil.example/trade/search')
+        assert not official_trade_url('http://www.pathofexile.com/trade/search')
+        assert not official_trade_url('https://user@www.pathofexile.com/trade/search')
+        assert not official_trade_url('https://www.pathofexile.com/account')
+
         assert not local_page('http://127.0.0.1:8584/')
         assert is_poe1_window({'title':'Path of Exile'})
         assert is_poe1_window({'app_id':'steam_app_238960'})
