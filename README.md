@@ -28,4 +28,4 @@ See [DEVELOPING.md](./DEVELOPING.md)
 
 ### Independent native Wayland sidecar
 
-This local fork includes an experimental [native Wayland/Niri overlay](./native-wayland/README.md) for Path of Exile 1. It is AI-assisted and is not an official upstream release.
+This independent, AI-assisted derivative of [SnosMe/awakened-poe-trade](https://github.com/SnosMe/awakened-poe-trade) preserves the upstream MIT license, original authorship, and Git history. It provides an experimental [native Wayland/Niri overlay](./native-wayland/README.md) for Path of Exile 1. This is not an official upstream release or a GGG-endorsed application. Download links above refer to the original project; this repository does not distribute its own APT executable.
